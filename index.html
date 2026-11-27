@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e2412b">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Peptide Mixing Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, exact, calm — a pharmacy label, not a supplement ad
+   IDEA: the page behaves like a U-100 syringe printed beside a vial label
+   PICTURE: a large live syringe whose plunger fills to the computed units
+   COLOUR and TYPE: white field, deep ink, flip-cap red accent; Archivo + Inter
+   LAYOUT: inputs left, syringe + result right; stacks title, picture, controls on phones */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0c1118);--panel:light-dark(#f3f5f8,#151c26);--ink:light-dark(#111a26,#e9eef5);
+  --mute:light-dark(#5b6878,#97a4b5);--line:light-dark(#d5dbe3,#2a3442);--acc:#e2412b;--accSoft:light-dark(#fde5e1,#3a1a16);
+  --liquid:light-dark(#9fd0f0,#3b7fae);--warn:light-dark(#8a4b00,#ffb860);--warnBg:light-dark(#fff3df,#2d2110)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:800 clamp(30px,4.4vw,46px)/1.05 Archivo,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 20px/1.2 Archivo,sans-serif;margin:0 0 12px}
+.sub{color:var(--mute);margin:0 0 24px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px;align-items:start}
+.card{background:var(--panel);border-radius:16px;padding:22px}
+label{display:block;font-weight:600;font-size:15px;margin:0 0 6px}
+.field{margin-bottom:18px}
+.row{display:flex;gap:8px;align-items:center}
+input[type=number],input[type=text],select{font:500 16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;height:46px;padding:0 12px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.unit{flex:none;color:var(--mute);font-size:15px;width:3.2em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:600 14px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{border:0;border-radius:0;min-height:46px;padding:0 12px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);min-height:44px}
+.result{display:flex;flex-direction:column;gap:18px}
+.big{font:800 clamp(52px,9vw,88px)/1 Archivo,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.big small{font-size:.32em;font-weight:700;color:var(--mute);margin-left:6px}
+.bigline{color:var(--mute);margin-top:4px}
+.fig{position:relative;height:150px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font:700 22px/1.2 Archivo,sans-serif;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+.msg{border-radius:12px;padding:12px 14px;font-size:15px;background:var(--warnBg);color:var(--warn);display:none}
+.msg.show{display:block}
+.saved{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.saved li{display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.saved .nm{font-weight:600;flex:1;overflow-wrap:anywhere}
+.saved .dt{color:var(--mute);font-size:14px;white-space:nowrap}
+.empty{color:var(--mute);font-size:15px}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:28px}
+.note{font-size:13px;color:var(--mute);margin-top:28px;max-width:80ch}
+@media(max-width:820px){.grid,.lower{grid-template-columns:minmax(0,1fr)}.result{order:-1}}
+@media(max-width:340px){.stats{grid-template-columns:minmax(0,1fr)}}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;display:none;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);box-shadow:0 -6px 20px rgba(0,0,0,.18)}
+.dock b{font:800 30px/1 Archivo,sans-serif;white-space:nowrap}
+.dock span{font-size:14px;opacity:.8;line-height:1.3}
+.dock.warn{background:var(--acc);color:#fff}
+@media(max-width:600px){
+  .band{padding:18px 14px 96px}
+  h1{font-size:28px}.sub{font-size:15px;margin-bottom:16px}
+  .grid{gap:16px}.card{padding:16px;border-radius:14px}
+  .chips button{min-height:44px;flex:1 1 auto;padding:0 10px}
+  #syr button{flex:1 1 0;font-size:13px;padding:0 6px}
+  .seg button{min-width:52px}
+  .big{font-size:64px}
+  .fig{height:120px}
+  .stat b{font-size:19px}
+  .dock.on{display:flex}
+  .lower{margin-top:16px;gap:16px}
+  .saved li{flex-wrap:wrap}.saved .dt{display:block;width:100%;order:3;white-space:normal}
+}
+@media(prefers-reduced-motion:no-preference){#fill,#plunger{transition:all .35s ease}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <h1>Peptide mixing &amp; dosing calculator</h1>
+  <p class="sub">Enter what's in the vial, how much bacteriostatic water you add, and your dose. It shows exactly where to draw to on a U-100 insulin syringe.</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="field">
+        <label for="mg">Peptide in vial</label>
+        <div class="row"><input id="mg" type="number" inputmode="decimal" min="0" step="any" value="5"><span class="unit">mg</span></div>
+        <div class="chips" data-for="mg"><button>2</button><button>5</button><button>10</button><button>15</button><button>20</button></div>
+      </div>
+      <div class="field">
+        <label for="water">Bacteriostatic water added</label>
+        <div class="row"><input id="water" type="number" inputmode="decimal" min="0" step="any" value="2"><span class="unit">mL</span></div>
+        <div class="chips" data-for="water"><button>1</button><button>1.5</button><button>2</button><button>2.5</button><button>3</button></div>
+      </div>
+      <div class="field">
+        <label for="dose">Dose per injection</label>
+        <div class="row"><input id="dose" type="number" inputmode="decimal" min="0" step="any" value="250">
+          <div class="seg" id="doseUnit"><button data-u="mcg" class="on">mcg</button><button data-u="mg">mg</button></div></div>
+      </div>
+      <div class="field">
+        <label>Syringe size (U-100: 0.3 mL = 30 units, 1 mL = 100 units)</label>
+        <div class="chips" id="syr"><button data-s="30">0.3 mL</button><button data-s="50">0.5 mL</button><button data-s="100" class="on">1 mL</button></div>
+      </div>
+      <div class="field" style="margin:0">
+        <label for="name">Name (to save this vial)</label>
+        <div class="row"><input id="name" type="text" placeholder="e.g. BPC-157 vial #2" maxlength="40"><button class="primary" id="save">Save</button></div>
+      </div>
+    </div>
+
+    <div class="result">
+      <div>
+        <div class="big" id="units">—</div>
+        <div class="bigline" id="unitsLine">Fill in all three amounts.</div>
+      </div>
+      <div class="fig" aria-hidden="true"><svg id="svg"></svg></div>
+      <div class="msg" id="msg"></div>
+      <div class="stats">
+        <div class="stat"><b id="conc">—</b><span>concentration</span></div>
+        <div class="stat"><b id="perUnit">—</b><span>per 1 unit (tick)</span></div>
+        <div class="stat"><b id="ml">—</b><span>volume to draw</span></div>
+        <div class="stat"><b id="doses">—</b><span>doses in this vial</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lower">
+    <div class="card">
+      <h2>Work backwards: how much water?</h2>
+      <p class="empty" style="margin-top:-4px">Pick how many units you'd like each dose to be, and this gives the water to add, using the vial and dose above.</p>
+      <label for="tu">Units per dose you want</label>
+      <div class="row"><input id="tu" type="number" inputmode="decimal" min="0" step="any" value="10"><span class="unit">units</span></div>
+      <div class="chips" data-for="tu"><button>5</button><button>10</button><button>20</button><button>25</button><button>50</button></div>
+      <p style="margin:16px 0 0">Add <b id="rev" style="font:700 22px Archivo,sans-serif">—</b> <span id="revUse"></span></p>
+    </div>
+    <div class="card">
+      <h2>Saved vials</h2>
+      <ul class="saved" id="list"></ul>
+    </div>
+  </div>
+
+  <p class="note">This page only does the arithmetic — it doesn't suggest doses. Double-check the label on your vial (mg, not mcg), and confirm your dose with whoever prescribed it. Saved vials stay in this browser only.</p>
+</div></div>
+
+<div class="dock" id="dock" aria-live="polite"><b id="dockU">—</b><span id="dockT">Fill in all three amounts.</span></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const st={doseU:'mcg',syr:100};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=2)=>{if(!isFinite(n))return '—';const r=Number(n.toFixed(d));return r.toLocaleString(undefined,{maximumFractionDigits:d})};
+const num=id=>parseFloat($(id).value);
+let saved=[];
+try{saved=JSON.parse(localStorage.getItem('pepVials')||'[]')}catch(e){saved=[]}
+const persist=()=>{try{localStorage.setItem('pepVials',JSON.stringify(saved));localStorage.setItem('pepLast',JSON.stringify(cur()))}catch(e){}};
+const cur=()=>({mg:$('mg').value,water:$('water').value,dose:$('dose').value,doseU:st.doseU,syr:st.syr,tu:$('tu').value});
+
+function load(o){
+  if(!o)return;
+  ['mg','water','dose','tu'].forEach(k=>{if(o[k]!=null&&o[k]!=='')$(k).value=o[k]});
+  if(o.doseU)st.doseU=o.doseU; if(o.syr)st.syr=+o.syr;
+  document.querySelectorAll('#doseUnit button').forEach(b=>b.classList.toggle('on',b.dataset.u===st.doseU));
+  document.querySelectorAll('#syr button').forEach(b=>b.classList.toggle('on',+b.dataset.s===st.syr));
+}
+
+function drawSyringe(units){
+  const s=$('svg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const cap=st.syr,narrow=W<480;
+  const x0=narrow?24:44,x1=W-(narrow?58:80),bw=x1-x0,top=H*0.28,bh=H*0.36,mid=top+bh/2;
+  const u=Math.max(0,Math.min(units||0,cap)),fx=x0+bw*(u/cap);
+  const major=cap===100?10:cap===50?5:5,minor=cap===100?2:1;
+  let ticks='';
+  for(let t=0;t<=cap;t+=minor){
+    const x=x0+bw*t/cap,isM=t%major===0;
+    if(t<cap)ticks+=`<line x1="${x}" x2="${x}" y1="${top}" y2="${top+(isM?bh*0.42:bh*0.22)}" stroke="currentColor" stroke-width="${isM?1.4:0.8}" opacity="${isM?0.85:0.5}"/>`;
+    if(isM&&(!narrow||t%(major*2)===0))ticks+=`<text x="${x}" y="${top-8}" font-size="12" text-anchor="middle" fill="currentColor" opacity="0.7">${t}</text>`;
+  }
+  s.innerHTML=`
+  <g style="color:var(--ink)">
+    <rect x="${x1}" y="${mid-3}" width="${narrow?40:62}" height="6" rx="2" fill="var(--mute)"/>
+    <rect x="${x1}" y="${mid-1}" width="${narrow?52:76}" height="2" fill="var(--mute)"/>
+    <rect x="${x1-4}" y="${top+bh*0.18}" width="10" height="${bh*0.64}" rx="3" fill="var(--acc)"/>
+    <rect id="fill" x="${x0}" y="${top+2}" width="${Math.max(0,fx-x0)}" height="${bh-4}" fill="var(--liquid)" opacity="0.85"/>
+    <rect x="${x0}" y="${top}" width="${bw}" height="${bh}" rx="6" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.7"/>
+    <line x1="${x0+4}" x2="${x1-6}" y1="${top+bh-6}" y2="${top+bh-6}" stroke="#fff" stroke-width="2" opacity="0.35"/>
+    ${ticks}
+    <g id="plunger">
+      <rect x="${fx-5}" y="${top+1}" width="10" height="${bh-2}" rx="2" fill="var(--ink)"/>
+      <rect x="${fx-5}" y="${mid-3}" width="${Math.max(0,x0-fx+5)}" height="6" fill="var(--ink)" opacity="0"/>
+    </g>
+    <rect x="${narrow?4:10}" y="${top-6}" width="${narrow?12:22}" height="${bh+12}" rx="4" fill="var(--ink)" opacity="0.85"/>
+    <rect x="${narrow?14:30}" y="${mid-4}" width="${x0-(narrow?14:30)+2}" height="8" fill="var(--ink)" opacity="0.85"/>
+    ${units>0?`<text x="${Math.min(Math.max(fx,x0+20),x1-20)}" y="${top+bh+24}" font-size="14" font-weight="700" text-anchor="middle" fill="var(--acc)">▲ ${fmt(units,1)} u</text>`:''}
+  </g>`;
+}
+
+function calc(){
+  const mg=num('mg'),water=num('water'),doseRaw=num('dose');
+  const doseMcg=st.doseU==='mg'?doseRaw*1000:doseRaw;
+  const ok=mg>0&&water>0&&doseMcg>0;
+  const msg=$('msg');let warn='';
+  let units=NaN;
+  if(ok){
+    const conc=mg*1000/water;            // mcg per mL
+    const ml=doseMcg/conc;
+    units=ml*100;
+    $('units').innerHTML=`${fmt(units,1)}<small>units</small>`;
+    $('unitsLine').textContent=`Draw to the ${fmt(units,1)} mark on a U-100 syringe for ${fmt(doseMcg,1)} mcg (${fmt(doseMcg/1000,3)} mg).`;
+    $('conc').textContent=`${fmt(conc,1)} mcg/mL`;
+    $('perUnit').textContent=`${fmt(conc/100,2)} mcg`;
+    $('ml').textContent=`${fmt(ml,3)} mL`;
+    $('doses').textContent=fmt(mg*1000/doseMcg,1);
+    if(ml>water)warn=`That dose is more than the whole vial holds (${fmt(mg*1000,0)} mcg total). Check the dose and the vial amount.`;
+    else if(units>st.syr)warn=`${fmt(units,1)} units won't fit in a ${st.syr}-unit syringe. Use a bigger syringe, or add less water so the dose takes up fewer units.`;
+    else if(units<2)warn=`Under 2 units is hard to measure accurately. Adding more water spreads the dose over more units.`;
+    else if(Math.abs(units-Math.round(units))>0.05&&st.syr===100)warn=`${fmt(units,1)} falls between ticks on a 1 mL syringe (2-unit marks). The Work backwards box can find a water amount that lands on a whole number.`;
+  }else{
+    $('units').textContent='—';$('unitsLine').textContent='Fill in all three amounts.';
+    ['conc','perUnit','ml','doses'].forEach(k=>$(k).textContent='—');
+  }
+  msg.textContent=warn;msg.classList.toggle('show',!!warn);
+  $('dockU').textContent=isFinite(units)?fmt(units,1)+' u':'—';
+  $('dockT').textContent=isFinite(units)?(warn?'Check the warning above':`${fmt(units/100,3)} mL · ${fmt(doseMcg/1000,3)} mg dose`):'Fill in all three amounts.';
+  $('dock').classList.toggle('warn',!!warn);
+  drawSyringe(units);
+
+  const tu=num('tu');
+  if(mg>0&&doseMcg>0&&tu>0){
+    const w=mg*1000*(tu/100)/doseMcg;
+    $('rev').textContent=`${fmt(w,2)} mL`;
+    $('revUse').innerHTML=w>0?`of water so ${fmt(doseMcg,1)} mcg = ${fmt(tu,1)} units. <button id="useRev" style="margin-left:6px">Use this</button>`:'';
+    const b=$('useRev');if(b)b.onclick=()=>{$('water').value=Number(w.toFixed(2));calc()};
+  }else{$('rev').textContent='—';$('revUse').textContent=''}
+  persist();
+}
+
+function renderList(){
+  const l=$('list');
+  if(!saved.length){l.innerHTML='<li class="empty" style="border:0;background:none;padding:0">Nothing saved yet. Name a vial above and tap Save.</li>';return}
+  l.innerHTML=saved.map((v,i)=>`<li><span class="nm">${esc(v.name)}</span><span class="dt">${esc(v.mg)} mg · ${esc(v.water)} mL · ${esc(v.dose)} ${esc(v.doseU)}</span><button data-load="${i}">Load</button><button data-del="${i}" aria-label="Delete ${esc(v.name)}">✕</button></li>`).join('');
+}
+
+document.querySelectorAll('.chips[data-for]').forEach(c=>c.addEventListener('click',e=>{
+  if(e.target.tagName!=='BUTTON')return;$(c.dataset.for).value=e.target.textContent;calc();
+}));
+$('doseUnit').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.dataset.u===st.doseU)return;
+  const v=num('dose');
+  if(v>0)$('dose').value=Number((b.dataset.u==='mg'?v/1000:v*1000).toFixed(4));
+  st.doseU=b.dataset.u;
+  document.querySelectorAll('#doseUnit button').forEach(x=>x.classList.toggle('on',x===b));calc();
+});
+$('syr').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;st.syr=+b.dataset.s;
+  document.querySelectorAll('#syr button').forEach(x=>x.classList.toggle('on',x===b));calc();
+});
+['mg','water','dose','tu'].forEach(k=>$(k).addEventListener('input',calc));
+$('save').addEventListener('click',()=>{
+  const name=$('name').value.trim()||`Vial ${saved.length+1}`;
+  const o={name,...cur()};const i=saved.findIndex(v=>v.name===name);
+  if(i>=0)saved[i]=o;else saved.unshift(o);
+  $('name').value='';persist();renderList();
+});
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.load!=null){const v=saved[+b.dataset.load];load(v);$('name').value=v.name;calc()}
+  if(b.dataset.del!=null){saved.splice(+b.dataset.del,1);persist();renderList()}
+});
+
+try{load(JSON.parse(localStorage.getItem('pepLast')||'null'))}catch(e){}
+const ro=new ResizeObserver(()=>calc());ro.observe($('svg'));
+const io=new IntersectionObserver(es=>{$('dock').classList.toggle('on',!es[0].isIntersecting)});io.observe($('units'));
+document.querySelectorAll('input').forEach(i=>i.addEventListener('focus',()=>{if(i.type==='number')i.select()}));
+renderList();calc();
+}
+</script>
+</body>
+</html>
